@@ -1,0 +1,329 @@
+import 'package:flutter/material.dart';
+
+import 'Task.dart';
+
+void main() {
+  runApp(const MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  // This widget is the root of your application.
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'ToDo App',
+      theme: ThemeData(primarySwatch: Colors.blue),
+      home: const TodoScreen(),
+    );
+  }
+}
+
+class TodoScreen extends StatefulWidget {
+  const TodoScreen({super.key});
+
+  @override
+  State<TodoScreen> createState() => _TodoScreenState();
+}
+
+class _TodoScreenState extends State<TodoScreen>
+    with SingleTickerProviderStateMixin {
+  final List<Task> _task = [];
+  late TabController _tabController;
+
+  final TextEditingController _controller = TextEditingController();
+  String _selectPriority = "Low";
+  DateTime? _selectDate;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 3, vsync: this);
+  }
+
+  void _addTask() {
+    if (_controller.text.isEmpty) return;
+
+    setState(() {
+      _task.add(
+        Task(
+          title: _controller.text,
+          priority: _selectPriority,
+          deadline: _selectDate,
+        ),
+      );
+
+      _controller.clear();
+      _selectPriority = "Low";
+      _selectDate = null;
+    });
+    Navigator.pop(context);
+  }
+
+  void _toggleTask(Task task) {
+    setState(() {
+      task.isCompleted = !task.isCompleted;
+    });
+  }
+
+  void _showAddTaskDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Add New Task'),
+        content: SingleChildScrollView(
+          child: Column(
+            children: [
+              TextField(
+                controller: _controller,
+                decoration: InputDecoration(labelText: 'Task Title'),
+              ),
+              SizedBox(height: 12),
+              DropdownButton<String>(
+                value: _selectPriority,
+                isExpanded: true,
+                items: ["Low", "Medium", "High"]
+                    .map(
+                      (p) => DropdownMenuItem(
+                        value: p,
+                        child: Text("Priority: $p"),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  setState(() {
+                    _selectPriority = value!;
+                  });
+                },
+              ),
+              SizedBox(height: 12),
+              Row(
+                children: [
+                  Text(
+                    _selectDate == null
+                        ? "No deadline"
+                        : _selectDate!.toLocal().toString().split(' ')[0],
+                  ),
+                  Spacer(),
+                  IconButton(
+                    icon: Icon(Icons.calendar_month),
+                    onPressed: () async {
+                      DateTime? picked = await showDatePicker(
+                        context: context,
+                        initialDate: DateTime.now(),
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime(2100),
+                      );
+                      if (picked != null) {
+                        setState(() {
+                          _selectDate = picked;
+                        });
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text("Cancel"),
+          ),
+          ElevatedButton(onPressed: _addTask, child: Text("Add")),
+        ],
+      ),
+    );
+  }
+
+  List<Task> _filterTasks(int tabIndex) {
+    if (tabIndex == 1) {
+      return _task.where((t) => t.isCompleted).toList();
+    } else if (tabIndex == 2) {
+      return _task.where((t) => !t.isCompleted).toList();
+    }
+
+    return _task;
+  }
+
+  void _deleteTask(int index){
+    setState(() {
+      _task.removeAt(index);
+    });
+  }
+
+  void _editTask(Task task) {
+    if (_controller.text.isEmpty) return;
+
+    setState(() {
+      task..title = _controller.text
+      ..deadline = _selectDate
+      ..priority = _selectPriority;
+
+      _controller.clear();
+      _selectPriority = "Low";
+      _selectDate = null;
+    });
+    Navigator.pop(context);
+  }
+
+  void _showEditTaskDialog(Task task) {
+    _controller.text = task.title;
+    _selectPriority = task.priority;
+    _selectDate = task.deadline;
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Edit Task'),
+        content: SingleChildScrollView(
+          child: Column(
+            children: [
+              TextField(
+                controller: _controller,
+                decoration: InputDecoration(labelText: 'Task Title'),
+              ),
+              SizedBox(height: 12),
+              DropdownButton<String>(
+                value: _selectPriority,
+                isExpanded: true,
+                items: ["Low", "Medium", "High"]
+                    .map(
+                      (p) => DropdownMenuItem(
+                    value: p,
+                    child: Text("Priority: $p"),
+                  ),
+                )
+                    .toList(),
+                onChanged: (value) {
+                  setState(() {
+                    _selectPriority = value!;
+                  });
+                },
+              ),
+              SizedBox(height: 12),
+              Row(
+                children: [
+                  Text(
+                    _selectDate == null
+                        ? "No deadline"
+                        : _selectDate!.toLocal().toString().split(' ')[0],
+                  ),
+                  Spacer(),
+                  IconButton(
+                    icon: Icon(Icons.calendar_month),
+                    onPressed: () async {
+                      DateTime? picked = await showDatePicker(
+                        context: context,
+                        initialDate: DateTime.now(),
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime(2100),
+                      );
+                      if (picked != null) {
+                        setState(() {
+                          _selectDate = picked;
+                        });
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text("Cancel"),
+          ),
+          ElevatedButton(onPressed:() {
+            _editTask(task);
+          }, child: Text("Save")),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text("To-Do List"),
+        bottom: TabBar(
+          controller: _tabController,
+          tabs: const [
+            Tab(text: "All"),
+            Tab(text: "Completed"),
+            Tab(text: "Pending"),
+          ],
+        ),
+      ),
+      body: TabBarView(controller: _tabController, children: [
+        _buildTaskList(0),
+        _buildTaskList(1),
+        _buildTaskList(2)
+      ]),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _showAddTaskDialog,
+        child: Icon(Icons.add),
+      ),
+    );
+  }
+
+  Widget _buildTaskList(int tabIndex) {
+    final tasks = _filterTasks(tabIndex);
+    if (tasks.isEmpty) {
+      return Center(child: Text("No Task here!"));
+    }
+
+    return ListView.builder(
+      itemCount: tasks.length,
+      itemBuilder: (context, index) {
+        final task = tasks[index];
+        return Card(
+          margin: EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          child: Dismissible(
+              key: Key(task.deadline.toString() + index.toString()),
+              direction: DismissDirection.endToStart,
+              background: Container(
+                color: Colors.red,
+                alignment: Alignment.centerRight,
+                padding: EdgeInsets.symmetric(horizontal: 20),
+                child: Icon(Icons.delete, color: Colors.white),
+              ),
+            onDismissed:(d){
+              _deleteTask(index);
+            } ,
+            child: ListTile(
+              leading: Checkbox(
+                value: task.isCompleted,
+                onChanged: (val) => _toggleTask(task),
+              ),
+              title: Text(
+                task.title,
+                style: TextStyle(
+                  decoration: task.isCompleted
+                      ? TextDecoration.lineThrough
+                      : null,
+                ),
+              ),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text("Priority: ${task.priority}"),
+                  if(task.deadline != null)
+                    Text("Deadline: ${task.deadline!.toLocal().toString().split(" ")[0]}")
+                ],
+              ),
+              trailing: IconButton(onPressed:() {
+                _showEditTaskDialog(task);
+              }, icon: Icon(Icons.edit))
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
