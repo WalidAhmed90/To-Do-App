@@ -1,9 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:hive/hive.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
-import 'Task.dart';
+import 'task_model.dart';
 
-void main() {
+void main() async{
+  WidgetsFlutterBinding.ensureInitialized();
+  await Hive.initFlutter();
+  Hive.registerAdapter(TaskAdapter());
+  await Hive.openBox<Task>('tasks');
+
   runApp(const MyApp());
+
 }
 
 class MyApp extends StatelessWidget {
@@ -37,6 +45,8 @@ class _TodoScreenState extends State<TodoScreen>
   String _selectPriority = "Low";
   DateTime? _selectDate;
 
+  final Box<Task> taskBox = Hive.box<Task>('tasks');
+
   @override
   void initState() {
     super.initState();
@@ -46,8 +56,7 @@ class _TodoScreenState extends State<TodoScreen>
   void _addTask() {
     if (_controller.text.isEmpty) return;
 
-    setState(() {
-      _task.add(
+      taskBox.add(
         Task(
           title: _controller.text,
           priority: _selectPriority,
@@ -58,14 +67,15 @@ class _TodoScreenState extends State<TodoScreen>
       _controller.clear();
       _selectPriority = "Low";
       _selectDate = null;
-    });
+
     Navigator.pop(context);
   }
 
   void _toggleTask(Task task) {
-    setState(() {
-      task.isCompleted = !task.isCompleted;
-    });
+
+    task.isCompleted = !task.isCompleted;
+    task.save();
+
   }
 
   void _showAddTaskDialog() {
@@ -139,34 +149,32 @@ class _TodoScreenState extends State<TodoScreen>
     );
   }
 
-  List<Task> _filterTasks(int tabIndex) {
+  List<Task> _filterTasks(int tabIndex, List<Task> allTasks) {
     if (tabIndex == 1) {
-      return _task.where((t) => t.isCompleted).toList();
+      return allTasks.where((t) => t.isCompleted).toList();
     } else if (tabIndex == 2) {
-      return _task.where((t) => !t.isCompleted).toList();
+      return allTasks.where((t) => !t.isCompleted).toList();
     }
 
-    return _task;
+    return allTasks;
   }
 
-  void _deleteTask(int index){
-    setState(() {
-      _task.removeAt(index);
-    });
+  void _deleteTask(Task task){
+      task.delete();
   }
 
   void _editTask(Task task) {
     if (_controller.text.isEmpty) return;
 
-    setState(() {
       task..title = _controller.text
       ..deadline = _selectDate
       ..priority = _selectPriority;
 
+      task.save();
+
       _controller.clear();
       _selectPriority = "Low";
       _selectDate = null;
-    });
     Navigator.pop(context);
   }
 
@@ -260,11 +268,18 @@ class _TodoScreenState extends State<TodoScreen>
           ],
         ),
       ),
-      body: TabBarView(controller: _tabController, children: [
-        _buildTaskList(0),
-        _buildTaskList(1),
-        _buildTaskList(2)
-      ]),
+      body: ValueListenableBuilder(
+        valueListenable: taskBox.listenable(),
+        builder: (context, Box<Task> box , _) {
+          final tasks = box.values.toList();
+
+         return TabBarView(controller: _tabController, children: [
+            _buildTaskList(0, tasks),
+            _buildTaskList(1, tasks),
+            _buildTaskList(2, tasks)
+          ]);
+        },
+      ),
       floatingActionButton: FloatingActionButton(
         onPressed: _showAddTaskDialog,
         child: Icon(Icons.add),
@@ -272,16 +287,16 @@ class _TodoScreenState extends State<TodoScreen>
     );
   }
 
-  Widget _buildTaskList(int tabIndex) {
-    final tasks = _filterTasks(tabIndex);
-    if (tasks.isEmpty) {
+  Widget _buildTaskList(int tabIndex, List<Task> tasks) {
+    final filtered = _filterTasks(tabIndex, tasks);
+    if (filtered.isEmpty) {
       return Center(child: Text("No Task here!"));
     }
 
     return ListView.builder(
-      itemCount: tasks.length,
+      itemCount: filtered.length,
       itemBuilder: (context, index) {
-        final task = tasks[index];
+        final task = filtered[index];
         return Card(
           margin: EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           child: Dismissible(
@@ -294,7 +309,7 @@ class _TodoScreenState extends State<TodoScreen>
                 child: Icon(Icons.delete, color: Colors.white),
               ),
             onDismissed:(d){
-              _deleteTask(index);
+              _deleteTask(task);
             } ,
             child: ListTile(
               leading: Checkbox(
