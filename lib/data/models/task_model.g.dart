@@ -8,7 +8,7 @@ part of 'task_model.dart';
 
 class TaskAdapter extends TypeAdapter<Task> {
   @override
-  final int typeId = 0;
+  final int typeId = 1;
 
   @override
   Task read(BinaryReader reader) {
@@ -17,24 +17,27 @@ class TaskAdapter extends TypeAdapter<Task> {
       for (int i = 0; i < numOfFields; i++) reader.readByte(): reader.read(),
     };
     return Task(
-      title: fields[0] as String,
-      priority: fields[1] as String,
-      deadline: fields[2] as DateTime?,
-      isCompleted: fields[3] as bool,
+      id: fields[0] as String,
+      title: fields[1] as String,
+      priority: fields[2] as String,
+      deadline: fields[3] as DateTime?,
+      isCompleted: fields[4] as bool,
     );
   }
 
   @override
   void write(BinaryWriter writer, Task obj) {
     writer
-      ..writeByte(4)
+      ..writeByte(5)
       ..writeByte(0)
-      ..write(obj.title)
+      ..write(obj.id)
       ..writeByte(1)
-      ..write(obj.priority)
+      ..write(obj.title)
       ..writeByte(2)
-      ..write(obj.deadline)
+      ..write(obj.priority)
       ..writeByte(3)
+      ..write(obj.deadline)
+      ..writeByte(4)
       ..write(obj.isCompleted);
   }
 

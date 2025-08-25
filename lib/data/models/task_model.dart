@@ -3,19 +3,22 @@ import 'package:hive/hive.dart';
 
 part 'task_model.g.dart';
 
-@HiveType(typeId: 0)
+@HiveType(typeId: 1)
 class Task extends HiveObject{
 
   @HiveField(0)
-  String title;
+  String id;
   @HiveField(1)
-  String priority;
+  String title;
   @HiveField(2)
-  DateTime? deadline;
+  String priority;
   @HiveField(3)
+  DateTime? deadline;
+  @HiveField(4)
   bool isCompleted;
 
   Task({
+    required this.id,
     required this.title,
     required this.priority,
     this.deadline,
